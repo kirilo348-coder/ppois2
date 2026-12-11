@@ -6,6 +6,9 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 option(OCEANARIUM_ENABLE_COVERAGE "Enable GCC/Clang code coverage" OFF)
+if(MSVC)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
 
 enable_testing()
 add_executable(oceanarium_cli src/main.cpp)
@@ -13,6 +16,11 @@ target_include_directories(oceanarium_cli PRIVATE include)
 
 add_executable(oceanarium_tests tests/oceanarium_tests.cpp)
 target_include_directories(oceanarium_tests PRIVATE include)
+
+if(MSVC)
+    target_compile_options(oceanarium_cli PRIVATE /utf-8)
+    target_compile_options(oceanarium_tests PRIVATE /utf-8)
+endif()
 
 if(OCEANARIUM_ENABLE_COVERAGE)
     if(NOT CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
