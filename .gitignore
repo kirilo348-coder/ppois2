@@ -1,0 +1,12 @@
+.vscode/
+.idea/
+build/
+build-coverage/
+build-verify/
+lab2/build/
+lab2/build-coverage/
+lab2/build-verify/
+*.exe
+*.pdb
+*.o
+*.obj

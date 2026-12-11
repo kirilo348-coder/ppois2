@@ -1,0 +1,14 @@
+build/
+build-coverage/
+build-verify/
+build-coverage/
+build-verify/
+lab2/build/
+lab2/build-coverage/
+lab2/build-verify/
+.vscode/
+.idea/
+*.exe
+*.pdb
+*.o
+*.obj

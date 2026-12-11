@@ -1,0 +1,17 @@
+name: Сборка и тестирование C++
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Настройка сборки
+        run: cmake -S lab2 -B lab2/build -DCMAKE_BUILD_TYPE=Debug
+      - name: Сборка
+        run: cmake --build lab2/build --parallel
+      - name: Тестирование
+        run: ctest --test-dir lab2/build --output-on-failure
