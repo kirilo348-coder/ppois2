@@ -16,7 +16,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Настроить сборку
-        run: cmake -S lab2 -B build -A x64 -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S lab2 -B build -A x64
 
       - name: Собрать программу
         run: cmake --build build --config Release --parallel
