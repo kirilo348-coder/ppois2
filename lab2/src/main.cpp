@@ -88,7 +88,6 @@ int main() {
 
         try {
             if (choice == 0) {
-                std::cout << "До свидания.\n";
                 break;
             }
             if (choice == 1) {
