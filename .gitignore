@@ -10,3 +10,5 @@ lab2/build-verify/
 *.pdb
 *.o
 *.obj
+build-lab2/
+build-coverage-lab2/
