@@ -24,6 +24,8 @@ foreach(expected
     "2026-12-12"
     "8.2"
     "97.5"
+    "4.5"
+    "[#10]"
 )
     string(FIND "${output}" "${expected}" position)
     if(position EQUAL -1)
