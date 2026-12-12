@@ -28,6 +28,288 @@ void checkThrow(Action action, int line) {
     }
 }
 
+void testExpandedDomainBehaviors() {
+    WaterParameters healthyWater(24.0, 34.0, 8.1, 7.5, 4.0);
+    checkTrue(!healthyWater.needsWaterChange() && !healthyWater.needsAeration(),
+              "нормальная вода не требует подмены или аэрации", __LINE__);
+    healthyWater.correctPh(8.0);
+    checkTrue(healthyWater.ph() == 8.0, "коррекция pH обновляет параметр", __LINE__);
+    checkThrow<WaterParametersException>([&] { healthyWater.correctPh(9.5); }, __LINE__);
+    WaterParameters poorWater(24.0, 45.0, 9.0, 4.0, 25.0);
+    checkTrue(poorWater.needsWaterChange() && poorWater.needsAeration()
+              && !poorWater.isHealthy(),
+              "отклонения солёности, нитратов и кислорода требуют обслуживания", __LINE__);
+
+    Clownfish clownfish(1, "Немо", 3, 0.4);
+    clownfish.markSick();
+    checkTrue(clownfish.requiresTreatment(), "больному животному требуется лечение", __LINE__);
+    clownfish.beginTreatment();
+    checkTrue(clownfish.health() == "на лечении", "лечение меняет состояние животного", __LINE__);
+    clownfish.completeTreatment();
+    checkTrue(clownfish.health() == "здоров", "завершение лечения восстанавливает здоровье", __LINE__);
+    checkThrow<MedicalRecordException>([&] { clownfish.completeTreatment(); }, __LINE__);
+    clownfish.loseWeight(0.1);
+    checkTrue(std::fabs(clownfish.weight() - 0.3) < 0.001
+              && clownfish.bodyConditionIndex() > 0.0,
+              "контроль веса сохраняет положительную массу", __LINE__);
+    checkThrow<InvalidAnimalDataException>([&] { clownfish.loseWeight(1.0); }, __LINE__);
+    checkTrue(!clownfish.isFastSwimmer() && !clownfish.canLiveInReef(),
+              "обычная рыба не считается быстрой обитательницей рифа", __LINE__);
+    clownfish.setReefDweller(true);
+    clownfish.changeDiet("рачки");
+    checkTrue(clownfish.canLiveInReef() && clownfish.diet() == "рачки",
+              "параметры среды и рацион рыбы можно изменить", __LINE__);
+    checkThrow<InvalidAnimalDataException>([&] { clownfish.changeDiet(""); }, __LINE__);
+
+    Shark shark(2, "Акула", 8, 400.0, 300.0);
+    Ray ray(3, "Скат", 5, 20.0, 100.0);
+    checkTrue(shark.requiresSecureTank() && shark.threatScore() > 0.0
+              && ray.canDefendItself() && ray.requiredViewingDistance() > 0.0,
+              "опасные виды требуют условий безопасности", __LINE__);
+    checkTrue(clownfish.needsAnemonePartner(), "рыба-клоун без актинии нуждается в партнёре", __LINE__);
+    clownfish.setAnemoneSpecies("актиния");
+    checkTrue(clownfish.anemoneSpecies() == "актиния" && !clownfish.needsAnemonePartner(),
+              "связь рыбы-клоуна с актинией учитывается", __LINE__);
+
+    Seahorse seahorse(4, "Конёк", 2, 0.2);
+    seahorse.changeCamouflage("зелёный");
+    checkTrue(seahorse.canGripPlants() && seahorse.camouflageColor() == "зелёный",
+              "морской конёк закрепляется и меняет маскировку", __LINE__);
+    Pufferfish pufferfish(5, "Фугу", 3, 1.0);
+    pufferfish.inflate();
+    checkTrue(pufferfish.defensiveVolume() > 0.0, "раздувание увеличивает защитный объём", __LINE__);
+    pufferfish.deflate();
+    checkTrue(pufferfish.defensiveVolume() == 0.0, "сдувание возвращает обычный объём", __LINE__);
+    Tuna tuna(6, "Тунец", 4, 10.0);
+    tuna.recordMigration(120.0);
+    checkTrue(tuna.migrationDistance() == 120.0 && tuna.sprintSpeed() > tuna.swimSpeed(),
+              "миграция и ускорение тунца учитываются", __LINE__);
+    checkThrow<InvalidAnimalDataException>([&] { tuna.recordMigration(-1.0); }, __LINE__);
+    CoralFish coralFish(7, "Коралловая рыба", 2, 0.5);
+    checkTrue(coralFish.canLiveAtDepth(10.0) && coralFish.defendsTerritory(),
+              "коралловая рыба учитывает глубину и территорию", __LINE__);
+
+    Dolphin dolphin(8, "Дельфин", 8, 100.0);
+    checkTrue(dolphin.canDiveTo(80.0) && dolphin.canStayUnderwater(15),
+              "дельфин укладывается в параметры погружения", __LINE__);
+    dolphin.train();
+    checkTrue(dolphin.readyForShow(), "обученный дельфин готов к представлению", __LINE__);
+    Whale whale(9, "Кит", 20, 1000.0);
+    checkTrue(whale.canFilterWater() && whale.filterCapacity() > 0.0,
+              "кит использует китовый ус для фильтрации", __LINE__);
+    Seal seal(10, "Тюлень", 6, 70.0);
+    seal.haulOut();
+    checkTrue(seal.onIce() && seal.canDetectPrey(), "тюлень выходит на лёд и обнаруживает добычу", __LINE__);
+    seal.returnToWater();
+    checkTrue(!seal.onIce(), "тюлень возвращается в воду", __LINE__);
+    Otter otter(11, "Выдра", 3, 15.0);
+    Penguin penguin(12, "Пингвин", 5, 20.0);
+    Reptile reptile(13, "Рептилия", "ящерица", 4, 3.0, 40.0);
+    checkTrue(otter.canUseTools() && otter.maximumFloatMinutes() > 0.0
+              && penguin.canSwimAtDepth(40) && penguin.swimmingSpeed() > 0.0
+              && reptile.needsBasking(20.0) && reptile.canBaskAt(28.0),
+              "поведение выдры, пингвина и рептилии зависит от их среды", __LINE__);
+    Turtle turtle(14, "Черепаха", 20, 80.0);
+    turtle.layEggs(5);
+    checkTrue(turtle.eggCount() == 105 && turtle.needsProtection(),
+              "размножение и охрана редкой черепахи учитываются", __LINE__);
+    checkThrow<InvalidAnimalDataException>([&] { turtle.layEggs(0); }, __LINE__);
+    SeaSnake seaSnake(15, "Морская змея", 6, 4.0);
+    Crocodile crocodile(16, "Крокодил", 12, 300.0);
+    Invertebrate invertebrate(17, "Беспозвоночное", "морская звезда", 3, 1.0, 20.0);
+    Jellyfish jellyfish(18, "Медуза", 1, 0.5);
+    checkTrue(seaSnake.isVenomous() && seaSnake.canLiveInMarineHabitat()
+              && crocodile.canAmbush() && crocodile.huntingPower() > 0.0
+              && invertebrate.needsSoftSubstrate() && invertebrate.isRadiallySymmetric()
+              && jellyfish.canSting() && jellyfish.isVisibleInDarkness(),
+              "особые свойства морских видов доступны для проверки", __LINE__);
+    Octopus octopus(19, "Осьминог", 4, 5.0);
+    checkTrue(octopus.releaseInk() && !octopus.releaseInk(),
+              "осьминог расходует запас чернил только один раз", __LINE__);
+    octopus.replenishInk();
+    checkTrue(octopus.releaseInk() && octopus.canSolvePuzzle(0.9),
+              "осьминог восстанавливает чернила и решает посильную задачу", __LINE__);
+    Lobster lobster(20, "Омар", 8, 3.0);
+    lobster.beginMoulting();
+    checkTrue(lobster.isMoulting(), "линька омара начинается", __LINE__);
+    lobster.finishMoulting();
+    checkTrue(!lobster.isMoulting(), "линька омара завершается", __LINE__);
+    Squid squid(21, "Кальмар", 2, 2.0);
+    checkTrue(squid.canUseJetPropulsion() && squid.escapeDistance(2.0) == 50.0,
+              "кальмар рассчитывает дистанцию реактивного спасения", __LINE__);
+
+    Tank tank(30, "Основной", 300.0, 10.0, 8.0, 4.0, 3,
+              Location("Зал", 1, 1), healthyWater);
+    checkThrow<std::invalid_argument>([&] {
+        Tank invalidTank(29, "Без вместимости", 300.0, 10.0, 8.0, 4.0, 0,
+                         Location("Зал", 1, 0), healthyWater);
+    }, __LINE__);
+    checkTrue(tank.freeCapacity() == 3 && tank.occupancyRate() == 0.0
+              && tank.volumePerAnimal() == 0.0 && tank.canAddBatch(2),
+              "свободная вместимость аквариума рассчитывается", __LINE__);
+    tank.addAnimals({1, 2});
+    checkTrue(tank.freeCapacity() == 1 && tank.occupancyRate() > 0.6
+              && tank.volumePerAnimal() == 150.0 && !tank.canAddBatch(2),
+              "групповое заселение обновляет заполненность", __LINE__);
+    Tank duplicateTank(36, "Для проверки группы", 300.0, 10.0, 8.0, 4.0, 4,
+                       Location("Зал", 1, 7), healthyWater);
+    checkThrow<AnimalAlreadyInTankException>([&] { duplicateTank.addAnimals({3, 3}); }, __LINE__);
+    ShowTank showTank(31, "Арена", 1000.0, 200, Location("Зал", 1, 2), healthyWater);
+    QuarantineTank quarantine(32, "Карантин", 50.0, Location("Зал", 1, 3), healthyWater);
+    NurseryTank nursery(33, "Мальки", 60.0, Location("Зал", 1, 4), healthyWater);
+    ReefTank reef(34, "Риф", 300.0, Location("Зал", 1, 5), healthyWater);
+    OpenOceanTank openOcean(35, "Океан", 3000.0, Location("Зал", 1, 6), healthyWater);
+    checkTrue(showTank.canHostVisitors(150) && showTank.showDurationHours() == 0.5
+              && quarantine.isolationComplete(14) && quarantine.requiresSpecialFiltration()
+              && quarantine.requiresUvTreatment() && nursery.canHouseJuvenile(1)
+              && nursery.isAtJuvenileCapacity(20) && nursery.dailyFeedings() == 6
+              && reef.supportsCoralGrowth() && reef.coralCoveragePercent() == 70.0
+              && openOcean.supportsDeepWaterSpecies() && openOcean.hasFastCurrent()
+              && openOcean.viewingPanelCount() == 8,
+              "специализированные аквариумы проверяют свои условия", __LINE__);
+
+    Employee employee(40, "Сотрудник", "биолог", 1000.0, 4);
+    checkTrue(employee.availableForShift() && employee.annualSalary() == 12000.0
+              && employee.hasExperience(3), "доступность и стаж сотрудника проверяются", __LINE__);
+    employee.grantBonus(100.0);
+    checkTrue(employee.salary() == 1100.0, "премия увеличивает оклад", __LINE__);
+    checkThrow<std::invalid_argument>([&] { employee.grantBonus(0.0); }, __LINE__);
+    Aquarist aquarist(41, "Аквариумист", 4);
+    Veterinarian veterinarian(42, "Ветеринар", 5);
+    Biologist biologist(43, "Биолог", 3);
+    Trainer trainer(44, "Тренер", 4);
+    Cashier cashier(45, "Кассир");
+    SecurityGuard guard(46, "Охранник");
+    MaintenanceWorker maintenance(47, "Техник");
+    Guide guide(48, "Гид");
+    checkTrue(aquarist.canDiveToTank(15) && aquarist.specializesIn("морская фауна")
+              && veterinarian.canPerformSurgery() && biologist.canConductFieldWork()
+              && trainer.canTrain("млекопитающие") && guide.canLeadTourIn("ru"),
+              "квалификации сотрудников соответствуют обязанностям", __LINE__);
+    checkTrue(aquarist.inspectTank(tank) && aquarist.shouldInspectWater(poorWater)
+              && biologist.assessHabitat(clownfish, healthyWater),
+              "аквариумист и биолог оценивают среду обитания", __LINE__);
+    Clownfish patient(49, "Пациент", 2, 0.5);
+    patient.markSick();
+    veterinarian.treat(patient);
+    trainer.trainDolphin(dolphin);
+    checkTrue(patient.health() == "на лечении" && veterinarian.treatmentCount() == 1
+              && dolphin.readyForShow(),
+              "ветеринар лечит животное, тренер обучает дельфина", __LINE__);
+    Supply filterSupply(49, "Фильтр", "шт", 2.0, 5.0);
+    maintenance.replaceFilter(tank, filterSupply);
+    checkTrue(filterSupply.quantity() == 1.0 && maintenance.repairCount() == 1,
+              "техник заменяет фильтр заселённого аквариума", __LINE__);
+    Tank emptyTank(37, "Пустой", 100.0, 10.0, 5.0, 2.0, 2,
+                   Location("Зал", 1, 8), healthyWater);
+    checkThrow<std::invalid_argument>([&] { maintenance.replaceFilter(emptyTank, filterSupply); }, __LINE__);
+    checkTrue(guide.tourBriefing(tank) == "Аквариум «Основной»: 2 животных",
+              "гид готовит описание конкретного аквариума", __LINE__);
+    veterinarian.recordTreatment();
+    biologist.publishResearch();
+    trainer.recordShow();
+    maintenance.recordRepair();
+    checkTrue(veterinarian.treatmentCount() == 2 && biologist.publicationCount() == 1
+              && trainer.completedShowCount() == 1 && maintenance.repairCount() == 2
+              && !maintenance.canRepairUnderwater(),
+              "работы специалистов регистрируются", __LINE__);
+    cashier.registerPayment(50.0);
+    cashier.issueRefund(10.0);
+    checkTrue(cashier.cashBalance() == 40.0 && cashier.transactionCount() == 2,
+              "кассир учитывает оплату и возврат", __LINE__);
+    checkThrow<InsufficientBudgetException>([&] { cashier.issueRefund(50.0); }, __LINE__);
+    guard.setPatrolReadiness(false);
+    checkTrue(!guard.recordPatrol(), "неподготовленный охранник не может завершить патруль", __LINE__);
+    guard.setPatrolReadiness(true);
+    checkTrue(guard.patrolTank(tank) && guard.recordPatrol() && guard.patrolCount() == 2,
+              "охранник патрулирует аквариум и регистрирует обход", __LINE__);
+    guide.completeTour(4.0);
+    guide.completeTour(2.0);
+    checkTrue(guide.averageTourRating() == 3.0, "рейтинг гида рассчитывается по экскурсиям", __LINE__);
+    checkThrow<std::invalid_argument>([&] { guide.completeTour(6.0); }, __LINE__);
+
+    FeedingSchedule schedule(50, 30, "09:00", "рыба", 6.0);
+    checkTrue(schedule.portionPerAnimal(3) == 2.0 && schedule.appliesTo(tank)
+              && !schedule.appliesTo(duplicateTank),
+              "порция рассчитывается для назначенного аквариума", __LINE__);
+    schedule.reschedule("10:00");
+    checkTrue(schedule.time() == "10:00", "кормление переносится на новое время", __LINE__);
+    schedule.complete();
+    checkThrow<FeedingScheduleException>([&] { schedule.reschedule("11:00"); }, __LINE__);
+    MedicalRecord record(51, 1, "простуда");
+    checkTrue(record.needsFollowUp() && record.belongsTo(clownfish),
+              "открытый диагноз связан с пациентом", __LINE__);
+    record.prescribe("покой");
+    checkTrue(record.hasTreatmentPlan(), "назначение сохраняется в карте", __LINE__);
+    record.close();
+    record.reopen();
+    checkTrue(!record.closed(), "медицинскую карту можно повторно открыть", __LINE__);
+    WaterTest waterTest(52, 30, 24.0, 8.0, 7.0);
+    WaterTest failedWaterTest(53, 30, 35.0, 9.0, 4.0);
+    checkTrue(waterTest.temperatureSafe() && waterTest.oxygenSafe()
+              && !waterTest.requiresRetest() && failedWaterTest.requiresRetest()
+              && waterTest.tests(tank),
+              "анализ определяет необходимость повторной проверки", __LINE__);
+    Supply supply(54, "Фильтр", "шт", 10.0, 5.0);
+    checkTrue(supply.canCover(5.0) && supply.restockCost(3.0) == 15.0,
+              "система проверяет запас и стоимость пополнения", __LINE__);
+    Supply waterSupply(55, "Вода", "л", 40.0, 2.0);
+    checkTrue(waterSupply.enoughForMaintenance(tank, 0.1)
+              && !waterSupply.enoughForMaintenance(tank, 0.2),
+              "запас расходного материала сопоставляется с объёмом аквариума", __LINE__);
+    checkThrow<std::invalid_argument>([&] { waterSupply.enoughForMaintenance(tank, 0.0); }, __LINE__);
+    checkThrow<std::invalid_argument>([&] { supply.consume(-1.0); }, __LINE__);
+
+    DolphinShow dolphinShow(55, "12:30");
+    FeedingShow feedingShow(56, "14:00");
+    checkThrow<std::invalid_argument>([] {
+        Show invalidShow(57, "Пустое", "Тема", "", 30, 100);
+    }, __LINE__);
+    checkTrue(dolphinShow.availableSeats(50) == 150 && dolphinShow.canAccommodate(200)
+              && dolphinShow.durationHours() == 0.5 && dolphinShow.isEducational()
+              && dolphinShow.canPerformWith(dolphin),
+              "вместимость и длительность шоу рассчитываются", __LINE__);
+    checkThrow<OceanariumException>([&] { dolphinShow.perform(dolphin, 0); }, __LINE__);
+    checkThrow<OceanariumException>([&] { dolphinShow.perform(dolphin, 201); }, __LINE__);
+    Dolphin untrainedDolphin(58, "Необученный дельфин", 3, 80.0);
+    checkThrow<OceanariumException>([&] { dolphinShow.perform(untrainedDolphin, 20); }, __LINE__);
+    dolphinShow.perform(dolphin, 50);
+    checkTrue(!dolphinShow.running() && dolphinShow.performancesCount() == 1
+              && dolphinShow.lastAudience() == 50,
+              "проведенное шоу сохраняет число зрителей и завершает сеанс", __LINE__);
+    dolphinShow.addTrick();
+    checkTrue(dolphinShow.trickCount() == 9.0, "номер шоу пополняется трюком", __LINE__);
+    checkTrue(feedingShow.targets("акулы") && feedingShow.portionForGroup(3) == 45.0
+              && feedingShow.targetsAnimal(shark),
+              "показательное кормление учитывает целевой вид и группу", __LINE__);
+
+    AquariumSystem system(57, "Тестовый океанариум", 1000.0);
+    Clownfish housedFish(58, "Рыба", 2, 0.5);
+    Employee housedEmployee(59, "Штатный сотрудник", "биолог", 1200.0, 3);
+    FeedingSchedule systemSchedule(60, 30, "11:00", "корм", 2.0);
+    DolphinShow systemShow(61, "16:00");
+    system.addTank(&tank);
+    system.addAnimal(&housedFish);
+    system.addEmployee(&housedEmployee);
+    system.addShow(&systemShow);
+    system.addSchedule(systemSchedule);
+    system.moveAnimal(housedFish.id(), tank.id());
+    housedFish.markSick();
+    checkTrue(system.canSpend(500.0) && system.totalTankCapacity() == 3
+              && system.availableTankCapacity() == 0 && system.sickAnimalCount() == 1
+              && system.animalsBySpecies("рыба-клоун").size() == 1
+              && system.employeesByRole("биолог").size() == 1
+              && system.scheduleCountForTank(30) == 1 && system.monthlyPayroll() == 1200.0
+              && system.animalsInTank(tank.id()).size() == 1,
+              "система формирует сводки по животным, сотрудникам и ресурсам", __LINE__);
+    checkTrue(system.findShow(systemShow.id()) == &systemShow, "шоу находится по идентификатору", __LINE__);
+    system.startShow(systemShow.id());
+    checkThrow<OceanariumException>([&] { system.startShow(systemShow.id()); }, __LINE__);
+    system.stopShow(systemShow.id());
+    checkThrow<OceanariumException>([&] { system.stopShow(systemShow.id()); }, __LINE__);
+    checkThrow<OceanariumException>([&] { system.findShow(999); }, __LINE__);
+}
+
 void testRemainingDomainTypes() {
     Identifiable record(50, "Объект");
     record.setDescription("Описание");
@@ -172,14 +454,6 @@ void testRemainingDomainTypes() {
         lowSupply.consume(10.0);
     }, __LINE__);
 
-    ChildTicket childTicket(90, "2026-12-11", 10);
-    FamilyTicket familyTicket(91, "2026-12-11");
-    AnnualPass annualPass(92, "2026-12-11");
-    checkTrue(childTicket.type() == "детский" && childTicket.price() == 12.0
-              && childTicket.visitDate() == "2026-12-11"
-              && familyTicket.type() == "семейный" && annualPass.type() == "годовой",
-              "разновидности билетов создаются с правильным типом", __LINE__);
-
     FeedingShow feedingShow(93, "14:00");
     checkTrue(feedingShow.theme() == "Рацион морских животных"
               && feedingShow.time() == "14:00" && feedingShow.durationMinutes() == 20
@@ -194,11 +468,9 @@ void testRemainingDomainTypes() {
     fullSystem.addEmployee(&aquarist);
     fullSystem.addShow(&feedingShow);
     fullSystem.addMedicalRecord(medicalRecord);
-    fullSystem.addTicket(childTicket);
     fullSystem.replenishBudget(100.0);
     checkTrue(fullSystem.tankCount() == 1 && fullSystem.animalCount() == 1
-              && fullSystem.employeeCount() == 1 && fullSystem.ticketCount() == 1
-              && fullSystem.budget() == 1100.0,
+              && fullSystem.employeeCount() == 1 && fullSystem.budget() == 1100.0,
               "система хранит основные объекты и бюджет", __LINE__);
 
     checkThrow<OceanariumException>([] { throw OceanariumException("base"); }, __LINE__);
@@ -349,13 +621,6 @@ int main() {
     checkTrue(std::fabs(food.quantity() - 110.0) < 0.001,
               "количество кормов должно увеличиться", __LINE__);
 
-    AdultTicket ticket(1, "2026-12-11");
-    ticket.use();
-    checkTrue(ticket.used(), "билет должен быть использован", __LINE__);
-    checkThrow<TicketNotFoundException>([&] {
-        ticket.use();
-    }, __LINE__);
-
     DolphinShow show(1, "12:30");
     checkTrue(!show.running(), "представление не должно быть запущено", __LINE__);
     show.start();
@@ -363,6 +628,7 @@ int main() {
     show.stop();
     checkTrue(!show.running(), "представление должно быть остановлено", __LINE__);
 
+    testExpandedDomainBehaviors();
     testRemainingDomainTypes();
 
     if (failures != 0) {

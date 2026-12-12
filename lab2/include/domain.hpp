@@ -59,6 +59,16 @@ public:
     bool isHealthy() const { return temperature_ >= 18.0 && temperature_ <= 30.0
         && salinity_ >= 20.0 && salinity_ <= 40.0 && ph_ >= 7.5 && ph_ <= 8.5
         && oxygen_ >= 5.0 && nitrate_ <= 20.0; }
+    bool needsWaterChange() const {
+        return nitrate_ > 20.0 || salinity_ < 20.0 || salinity_ > 40.0;
+    }
+    bool needsAeration() const { return oxygen_ < 5.0; }
+    void correctPh(double value) {
+        if (value < 7.0 || value > 9.0) {
+            throw WaterParametersException("Невозможно скорректировать pH до указанного значения");
+        }
+        ph_ = value;
+    }
 };
 
 class Animal : public Identifiable {
@@ -94,6 +104,26 @@ public:
     void gainWeight(double amount) { weight_ += amount; }
     void grow(double amount) { length_ += amount; }
     bool isAdult() const { return age_ >= 2; }
+    bool requiresTreatment() const { return health_ == "болен" || health_ == "на лечении"; }
+    void beginTreatment() {
+        if (health_ != "болен") {
+            throw MedicalRecordException("Лечение можно начать только для больного животного");
+        }
+        health_ = "на лечении";
+    }
+    void completeTreatment() {
+        if (health_ != "на лечении") {
+            throw MedicalRecordException("У животного нет активного лечения");
+        }
+        health_ = "здоров";
+    }
+    void loseWeight(double amount) {
+        if (amount <= 0.0 || weight_ - amount <= 0.0) {
+            throw InvalidAnimalDataException("Потеря веса должна оставлять животное с положительным весом");
+        }
+        weight_ -= amount;
+    }
+    double bodyConditionIndex() const { return weight_ / (length_ * length_); }
 };
 
 class Fish : public Animal {
@@ -112,6 +142,12 @@ public:
     void setReefDweller(bool value) { reefDweller_ = value; }
     bool reefDweller() const { return reefDweller_; }
     void setScaleColor(std::string value) { scaleColor_ = std::move(value); }
+    bool isFastSwimmer() const { return swimSpeed_ >= 30.0; }
+    bool canLiveInReef() const { return reefDweller_; }
+    void changeDiet(std::string diet) {
+        if (diet.empty()) throw InvalidAnimalDataException("Рацион рыбы не может быть пустым");
+        diet_ = std::move(diet);
+    }
 };
 
 class Shark : public Fish {
@@ -125,6 +161,8 @@ public:
     double biteForce() const { return biteForce_; }
     bool dangerous() const { return dangerous_; }
     int teethCount() const { return teethCount_; }
+    bool requiresSecureTank() const { return dangerous_ && teethCount_ > 0; }
+    double threatScore() const { return biteForce_ * (dangerous_ ? 1.0 : 0.25); }
 };
 
 class Ray : public Fish {
@@ -135,6 +173,8 @@ public:
     Ray(int id, std::string name, int age, double weight, double length)
         : Fish(id, std::move(name), "скат", age, weight, length, "неизвестен", "моллюски", 12.0),
           wingspan_(length * 1.8), venomous_(true), rayType_("скат-хвостокол") {}
+    bool canDefendItself() const { return venomous_; }
+    double requiredViewingDistance() const { return wingspan_ * 1.5; }
 };
 
 class Clownfish : public Fish {
@@ -145,6 +185,12 @@ public:
     Clownfish(int id, std::string name, int age, double weight)
         : Fish(id, std::move(name), "рыба-клоун", age, weight, 10.0, "неизвестен", "планктон", 20.0),
           anemoneSpecies_("неизвестен"), social_(true), groupSize_(1) {}
+    bool needsAnemonePartner() const { return social_ && anemoneSpecies_ == "неизвестен"; }
+    std::string anemoneSpecies() const { return anemoneSpecies_; }
+    void setAnemoneSpecies(std::string species) {
+        if (species.empty()) throw InvalidAnimalDataException("Вид актинии не может быть пустым");
+        anemoneSpecies_ = std::move(species);
+    }
 };
 
 class Seahorse : public Fish {
@@ -155,6 +201,12 @@ public:
     Seahorse(int id, std::string name, int age, double weight)
         : Fish(id, std::move(name), "морской конёк", age, weight, 15.0, "неизвестен", "артемия", 3.0),
           malePregnancy_(true), camouflageColor_("жёлтый"), tailGripStrength_(0.8) {}
+    bool canGripPlants() const { return tailGripStrength_ > 0.0; }
+    std::string camouflageColor() const { return camouflageColor_; }
+    void changeCamouflage(std::string color) {
+        if (color.empty()) throw InvalidAnimalDataException("Цвет маскировки не может быть пустым");
+        camouflageColor_ = std::move(color);
+    }
 };
 
 class Pufferfish : public Fish {
@@ -165,6 +217,9 @@ public:
     Pufferfish(int id, std::string name, int age, double weight)
         : Fish(id, std::move(name), "рыба-фугу", age, weight, 25.0, "неизвестен", "моллюски", 8.0),
           inflated_(false), poisonous_(true), inflationVolume_(1.0) {}
+    void inflate() { inflated_ = true; }
+    void deflate() { inflated_ = false; }
+    double defensiveVolume() const { return inflated_ ? inflationVolume_ : 0.0; }
 };
 
 class Tuna : public Fish {
@@ -175,6 +230,12 @@ public:
     Tuna(int id, std::string name, int age, double weight)
         : Fish(id, std::move(name), "тунец", age, weight, 200.0, "неизвестен", "рыба", 70.0),
           migrationDistance_(0.0), warmBlooded_(true), acceleration_(50.0) {}
+    void recordMigration(double distanceKm) {
+        if (distanceKm <= 0.0) throw InvalidAnimalDataException("Дистанция миграции должна быть положительной");
+        migrationDistance_ += distanceKm;
+    }
+    double migrationDistance() const { return migrationDistance_; }
+    double sprintSpeed() const { return swimSpeed() + acceleration_; }
 };
 
 class CoralFish : public Fish {
@@ -185,6 +246,8 @@ public:
     CoralFish(int id, std::string name, int age, double weight)
         : Fish(id, std::move(name), "коралловая рыба", age, weight, 12.0, "неизвестен", "водоросли", 25.0),
           coralSpecies_("акропора"), territorial_(true), reefDepth_(12.0) {}
+    bool canLiveAtDepth(double depth) const { return depth >= 0.0 && depth <= reefDepth_; }
+    bool defendsTerritory() const { return territorial_ && !coralSpecies_.empty(); }
 };
 
 class Mammal : public Animal {
@@ -202,6 +265,8 @@ public:
     int diveTime() const { return diveTime_; }
     bool echolocation() const { return echolocation_; }
     std::string callPattern() const { return callPattern_; }
+    bool canDiveTo(double depth) const { return depth >= 0.0 && depth <= diveDepth_; }
+    bool canStayUnderwater(int minutes) const { return minutes >= 0 && minutes <= diveTime_; }
 };
 
 class Dolphin : public Mammal {
@@ -212,6 +277,8 @@ public:
     Dolphin(int id, std::string name, int age, double weight)
         : Mammal(id, std::move(name), "дельфин", age, weight, 250.0, "неизвестен"),
           clickFrequency_(150000), trained_(false), podName_("Атлантическая группа") {}
+    void train() { trained_ = true; }
+    bool readyForShow() const { return trained_ && clickFrequency_ > 0; }
 };
 
 class Whale : public Mammal {
@@ -222,6 +289,8 @@ public:
     Whale(int id, std::string name, int age, double weight)
         : Mammal(id, std::move(name), "кит", age, weight, 1200.0, "неизвестен"),
           songLength_(30.0), baleen_(true), baleenWidth_(2.0) {}
+    bool canFilterWater() const { return baleen_; }
+    double filterCapacity() const { return baleen_ ? baleenWidth_ * length() : 0.0; }
 };
 
 class Seal : public Mammal {
@@ -232,6 +301,10 @@ public:
     Seal(int id, std::string name, int age, double weight)
         : Mammal(id, std::move(name), "тюлень", age, weight, 180.0, "неизвестен"),
           whiskerSensitivity_(0.95), onIce_(false), furColor_("серый") {}
+    void haulOut() { onIce_ = true; }
+    void returnToWater() { onIce_ = false; }
+    bool onIce() const { return onIce_; }
+    bool canDetectPrey() const { return whiskerSensitivity_ >= 0.5; }
 };
 
 class Otter : public Mammal {
@@ -242,6 +315,8 @@ public:
     Otter(int id, std::string name, int age, double weight)
         : Mammal(id, std::move(name), "выдра", age, weight, 120.0, "неизвестен"),
           floatingTime_(300.0), toolUser_(true), furDensity_("густой") {}
+    bool canUseTools() const { return toolUser_; }
+    double maximumFloatMinutes() const { return floatingTime_ / 60.0; }
 };
 
 class Penguin : public Animal {
@@ -252,6 +327,8 @@ public:
     Penguin(int id, std::string name, int age, double weight)
         : Animal(id, std::move(name), "пингвин", age, weight, 70.0, "неизвестен"),
           waddleSpeed_(5.0), swimmingDepth_(50), colony_("Антарктическая") {}
+    bool canSwimAtDepth(int depth) const { return depth >= 0 && depth <= swimmingDepth_; }
+    double swimmingSpeed() const { return waddleSpeed_ * 4.0; }
 };
 
 class Reptile : public Animal {
@@ -263,6 +340,12 @@ public:
             double length)
         : Animal(id, std::move(name), std::move(species), age, weight, length, "неизвестен"),
           coldBlooded_(true), scalePattern_("однотонный"), baskingTemperature_(28.0) {}
+    bool needsBasking(double currentTemperature) const {
+        return coldBlooded_ && currentTemperature < baskingTemperature_;
+    }
+    bool canBaskAt(double temperature) const {
+        return temperature >= baskingTemperature_ - 2.0 && temperature <= baskingTemperature_ + 2.0;
+    }
 };
 
 class Turtle : public Reptile {
@@ -273,6 +356,12 @@ public:
     Turtle(int id, std::string name, int age, double weight)
         : Reptile(id, std::move(name), "черепаха", age, weight, 60.0),
           shellLength_(55.0), endangered_(true), eggCount_(100) {}
+    void layEggs(int count) {
+        if (count <= 0) throw InvalidAnimalDataException("Количество яиц должно быть положительным");
+        eggCount_ += count;
+    }
+    int eggCount() const { return eggCount_; }
+    bool needsProtection() const { return endangered_; }
 };
 
 class SeaSnake : public Reptile {
@@ -283,6 +372,8 @@ public:
     SeaSnake(int id, std::string name, int age, double weight)
         : Reptile(id, std::move(name), "морская змея", age, weight, 150.0),
           venomous_(true), venomPotency_(0.8), marine_(true) {}
+    bool isVenomous() const { return venomous_ && venomPotency_ > 0.0; }
+    bool canLiveInMarineHabitat() const { return marine_; }
 };
 
 class Crocodile : public Reptile {
@@ -293,6 +384,8 @@ public:
     Crocodile(int id, std::string name, int age, double weight)
         : Reptile(id, std::move(name), "крокодил", age, weight, 300.0),
           biteForce_(5000.0), ambushHunter_(true), toothCount_(64) {}
+    bool canAmbush() const { return ambushHunter_; }
+    double huntingPower() const { return biteForce_ * toothCount_; }
 };
 
 class Invertebrate : public Animal {
@@ -304,6 +397,8 @@ public:
                  double length)
         : Animal(id, std::move(name), std::move(species), age, weight, length, "неизвестен"),
           hasSkeleton_(false), symmetry_("радиальная"), tentacleCount_(0) {}
+    bool needsSoftSubstrate() const { return !hasSkeleton_; }
+    bool isRadiallySymmetric() const { return symmetry_ == "радиальная"; }
 };
 
 class Octopus : public Invertebrate {
@@ -314,6 +409,15 @@ public:
     Octopus(int id, std::string name, int age, double weight)
         : Invertebrate(id, std::move(name), "осьминог", age, weight, 60.0),
           armCount_(8), ink_(true), intelligenceScore_(0.95) {}
+    bool releaseInk() {
+        if (!ink_) return false;
+        ink_ = false;
+        return true;
+    }
+    void replenishInk() { ink_ = true; }
+    bool canSolvePuzzle(double difficulty) const {
+        return difficulty >= 0.0 && difficulty <= intelligenceScore_;
+    }
 };
 
 class Jellyfish : public Invertebrate {
@@ -324,6 +428,8 @@ public:
     Jellyfish(int id, std::string name, int age, double weight)
         : Invertebrate(id, std::move(name), "медуза", age, weight, 20.0),
           stinging_(true), bellDiameter_(30.0), glowColor_("синий") {}
+    bool canSting() const { return stinging_; }
+    bool isVisibleInDarkness() const { return !glowColor_.empty(); }
 };
 
 class Lobster : public Invertebrate {
@@ -334,6 +440,9 @@ public:
     Lobster(int id, std::string name, int age, double weight)
         : Invertebrate(id, std::move(name), "омар", age, weight, 35.0),
           legCount_(10), clawStrength_(700.0), moulting_(false) {}
+    void beginMoulting() { moulting_ = true; }
+    void finishMoulting() { moulting_ = false; }
+    bool isMoulting() const { return moulting_; }
 };
 
 class Squid : public Invertebrate {
@@ -344,6 +453,11 @@ public:
     Squid(int id, std::string name, int age, double weight)
         : Invertebrate(id, std::move(name), "кальмар", age, weight, 100.0),
           tentacles_(2), arms_(8), jetSpeed_(25.0) {}
+    double escapeDistance(double seconds) const {
+        if (seconds < 0.0) throw InvalidAnimalDataException("Время движения не может быть отрицательным");
+        return jetSpeed_ * seconds;
+    }
+    bool canUseJetPropulsion() const { return jetSpeed_ > 0.0; }
 };
 
 class Tank : public Identifiable {
@@ -360,7 +474,11 @@ public:
          int capacity, Location location, WaterParameters water)
         : Identifiable(id, std::move(name)), volume_(volume), length_(length), width_(width),
           depth_(depth), capacity_(capacity), location_(std::move(location)),
-          water_(std::move(water)) {}
+          water_(std::move(water)) {
+        if (volume_ <= 0.0 || length_ <= 0.0 || width_ <= 0.0 || depth_ <= 0.0 || capacity_ <= 0) {
+            throw std::invalid_argument("Размеры и вместимость аквариума должны быть положительными");
+        }
+    }
     double volume() const { return volume_; }
     double length() const { return length_; }
     double width() const { return width_; }
@@ -370,7 +488,37 @@ public:
     const WaterParameters& water() const { return water_; }
     WaterParameters& mutableWater() { return water_; }
     size_t animalCount() const { return animalIds_.size(); }
-    bool hasCapacity() const { return animalIds_.size() < static_cast<size_t>(capacity_); }
+    bool hasCapacity() const {
+        return capacity_ > 0 && animalIds_.size() < static_cast<size_t>(capacity_);
+    }
+    size_t freeCapacity() const {
+        if (capacity_ <= 0) return 0;
+        return animalIds_.size() >= static_cast<size_t>(capacity_)
+            ? 0
+            : static_cast<size_t>(capacity_) - animalIds_.size();
+    }
+    double occupancyRate() const {
+        return capacity_ <= 0 ? 1.0 : static_cast<double>(animalIds_.size()) / capacity_;
+    }
+    double volumePerAnimal() const {
+        return animalIds_.empty() ? 0.0 : volume_ / static_cast<double>(animalIds_.size());
+    }
+    bool canAddBatch(size_t count) const { return count <= freeCapacity(); }
+    void addAnimals(const std::vector<int>& ids) {
+        if (!canAddBatch(ids.size())) {
+            throw TankOvercapacityException("В аквариуме недостаточно свободного места для группы");
+        }
+        for (size_t i = 0; i < ids.size(); ++i) {
+            bool duplicateInBatch = false;
+            for (size_t j = 0; j < i; ++j) {
+                if (ids[j] == ids[i]) duplicateInBatch = true;
+            }
+            if (containsAnimal(ids[i]) || duplicateInBatch) {
+                throw AnimalAlreadyInTankException("В группе есть повторяющееся животное");
+            }
+        }
+        animalIds_.insert(animalIds_.end(), ids.begin(), ids.end());
+    }
     bool containsAnimal(int id) const {
         return std::find(animalIds_.begin(), animalIds_.end(), id) != animalIds_.end();
     }
@@ -398,6 +546,10 @@ public:
         : Tank(id, std::move(name), volume, 20.0, 10.0, 5.0, capacity, std::move(location),
                std::move(water)),
           hasAudience_(true), seatCapacity_(200), showDuration_(30.0) {}
+    bool canHostVisitors(size_t visitors) const {
+        return hasAudience_ && visitors <= static_cast<size_t>(seatCapacity_);
+    }
+    double showDurationHours() const { return showDuration_ / 60.0; }
 };
 
 class QuarantineTank : public Tank {
@@ -410,6 +562,9 @@ public:
         : Tank(id, std::move(name), volume, 5.0, 3.0, 2.0, 3, std::move(location),
                std::move(water)),
           isolationDays_(14), uvLight_(true), separateFiltration_(true) {}
+    bool isolationComplete(int days) const { return days >= isolationDays_; }
+    bool requiresSpecialFiltration() const { return separateFiltration_; }
+    bool requiresUvTreatment() const { return uvLight_; }
 };
 
 class NurseryTank : public Tank {
@@ -422,6 +577,11 @@ public:
         : Tank(id, std::move(name), volume, 6.0, 4.0, 2.0, 20, std::move(location),
                std::move(water)),
           temperature_(26.0), feedingFrequency_(6.0), juvenileCapacity_(20) {}
+    bool canHouseJuvenile(int age) const { return age >= 0 && age < 2; }
+    bool isAtJuvenileCapacity(size_t juvenileCount) const {
+        return juvenileCount >= static_cast<size_t>(juvenileCapacity_);
+    }
+    int dailyFeedings() const { return static_cast<int>(feedingFrequency_); }
 };
 
 class ReefTank : public Tank {
@@ -434,6 +594,9 @@ public:
         : Tank(id, std::move(name), volume, 12.0, 8.0, 4.0, 40, std::move(location),
                std::move(water)),
           coralDensity_(0.7), ledLighting_(true), rockCount_(25) {}
+    bool supportsCoralGrowth() const { return coralDensity_ > 0.0 && ledLighting_; }
+    bool needsLightingMaintenance() const { return !ledLighting_; }
+    double coralCoveragePercent() const { return coralDensity_ * 100.0; }
 };
 
 class OpenOceanTank : public Tank {
@@ -446,6 +609,9 @@ public:
         : Tank(id, std::move(name), volume, 50.0, 20.0, 12.0, 10, std::move(location),
                std::move(water)),
           currentSpeed_(2.5), deepZone_(true), viewingPanels_(8) {}
+    bool supportsDeepWaterSpecies() const { return deepZone_; }
+    bool hasFastCurrent() const { return currentSpeed_ >= 2.0; }
+    int viewingPanelCount() const { return viewingPanels_; }
 };
 
 class Employee : public Identifiable {
@@ -466,6 +632,13 @@ public:
     void setPhone(std::string value) { phone_ = std::move(value); }
     void startShift() { onDuty_ = true; }
     void endShift() { onDuty_ = false; }
+    bool availableForShift() const { return !onDuty_; }
+    double annualSalary() const { return salary_ * 12.0; }
+    bool hasExperience(int years) const { return years >= 0 && experience_ >= years; }
+    void grantBonus(double amount) {
+        if (amount <= 0.0) throw std::invalid_argument("Размер премии должен быть положительным");
+        salary_ += amount;
+    }
 };
 
 class Aquarist : public Employee {
@@ -476,6 +649,16 @@ public:
     Aquarist(int id, std::string name, int experience)
         : Employee(id, std::move(name), "аквариумист", 1400.0, experience),
           certificationLevel_(2), divingCertified_(true), specialization_("морская фауна") {}
+    bool canDiveToTank(int depth) const { return divingCertified_ && depth <= certificationLevel_ * 10; }
+    bool inspectTank(const Tank& tank) const {
+        return canDiveToTank(static_cast<int>(tank.depth())) && tank.water().isHealthy();
+    }
+    bool shouldInspectWater(const WaterParameters& water) const {
+        return !water.isHealthy() || water.needsWaterChange() || water.needsAeration();
+    }
+    bool specializesIn(std::string speciesGroup) const {
+        return specialization_ == speciesGroup;
+    }
 };
 
 class Veterinarian : public Employee {
@@ -486,6 +669,13 @@ public:
     Veterinarian(int id, std::string name, int experience)
         : Employee(id, std::move(name), "ветеринар", 2200.0, experience),
           licenceNumber_("ВЕТ-000"), surgeryCertified_(true), treatedAnimals_(0) {}
+    void treat(Animal& animal) {
+        animal.beginTreatment();
+        recordTreatment();
+    }
+    void recordTreatment() { ++treatedAnimals_; }
+    bool canPerformSurgery() const { return surgeryCertified_; }
+    int treatmentCount() const { return treatedAnimals_; }
 };
 
 class Biologist : public Employee {
@@ -496,6 +686,12 @@ public:
     Biologist(int id, std::string name, int experience)
         : Employee(id, std::move(name), "биолог", 1800.0, experience),
           researchArea_("морская биология"), publications_(0), fieldWork_(true) {}
+    bool assessHabitat(const Animal& animal, const WaterParameters& water) const {
+        return animal.health() == "здоров" && water.isHealthy();
+    }
+    void publishResearch() { ++publications_; }
+    bool canConductFieldWork() const { return fieldWork_; }
+    int publicationCount() const { return publications_; }
 };
 
 class Trainer : public Employee {
@@ -506,16 +702,40 @@ public:
     Trainer(int id, std::string name, int experience)
         : Employee(id, std::move(name), "тренер", 1600.0, experience),
           speciesExpertise_("млекопитающие"), showCount_(0), safetyCertified_(true) {}
+    void trainDolphin(Dolphin& dolphin) {
+        if (!canTrain("млекопитающие")) {
+            throw std::invalid_argument("Тренер не имеет допуска к морским млекопитающим");
+        }
+        dolphin.train();
+    }
+    void recordShow() { ++showCount_; }
+    bool canTrain(std::string speciesGroup) const {
+        return safetyCertified_ && speciesExpertise_ == speciesGroup;
+    }
+    int completedShowCount() const { return showCount_; }
 };
 
 class Cashier : public Employee {
     double cashBalance_;
-    int ticketsSold_;
+    int transactionsCount_;
     std::string registerId_;
 public:
     Cashier(int id, std::string name)
         : Employee(id, std::move(name), "кассир", 900.0, 1),
-          cashBalance_(0.0), ticketsSold_(0), registerId_("К-1") {}
+          cashBalance_(0.0), transactionsCount_(0), registerId_("К-1") {}
+    void registerPayment(double amount) {
+        if (amount <= 0.0) throw std::invalid_argument("Сумма платежа должна быть положительной");
+        cashBalance_ += amount;
+        ++transactionsCount_;
+    }
+    void issueRefund(double amount) {
+        if (amount <= 0.0) throw std::invalid_argument("Сумма возврата должна быть положительной");
+        if (amount > cashBalance_) throw InsufficientBudgetException("В кассе недостаточно средств для возврата");
+        cashBalance_ -= amount;
+        ++transactionsCount_;
+    }
+    double cashBalance() const { return cashBalance_; }
+    int transactionCount() const { return transactionsCount_; }
 };
 
 class SecurityGuard : public Employee {
@@ -526,7 +746,19 @@ public:
     SecurityGuard(int id, std::string name)
         : Employee(id, std::move(name), "охранник", 950.0, 2),
           shift_("дневная"), patrolReady_(true), patrolCount_(0) {}
+    bool recordPatrol() {
+        if (!patrolReady_) return false;
+        ++patrolCount_;
+        return true;
+    }
+    bool patrolTank(const Tank& tank) {
+        return tank.animalCount() <= static_cast<size_t>(tank.capacity()) && recordPatrol();
+    }
+    void setPatrolReadiness(bool ready) { patrolReady_ = ready; }
+    int patrolCount() const { return patrolCount_; }
 };
+
+class Supply;
 
 class MaintenanceWorker : public Employee {
     std::string tools_;
@@ -536,6 +768,10 @@ public:
     MaintenanceWorker(int id, std::string name)
         : Employee(id, std::move(name), "техник", 1200.0, 3),
           tools_("основные"), divingCertified_(false), repairs_(0) {}
+    void replaceFilter(Tank& tank, Supply& filter);
+    void recordRepair() { ++repairs_; }
+    bool canRepairUnderwater() const { return divingCertified_; }
+    int repairCount() const { return repairs_; }
 };
 
 class Guide : public Employee {
@@ -545,7 +781,20 @@ class Guide : public Employee {
 public:
     Guide(int id, std::string name)
         : Employee(id, std::move(name), "экскурсовод", 1050.0, 2),
-          language_("ru"), toursGiven_(0), rating_(5.0) {}
+          language_("ru"), toursGiven_(0), rating_(0.0) {}
+    bool canLeadTourIn(std::string language) const { return language_ == language; }
+    std::string tourBriefing(const Tank& tank) const {
+        return "Аквариум «" + tank.name() + "»: " + std::to_string(tank.animalCount()) + " животных";
+    }
+    void completeTour(double rating) {
+        if (rating < 1.0 || rating > 5.0) {
+            throw std::invalid_argument("Оценка экскурсии должна быть от 1 до 5");
+        }
+        rating_ = (rating_ * static_cast<double>(toursGiven_) + rating)
+            / static_cast<double>(toursGiven_ + 1);
+        ++toursGiven_;
+    }
+    double averageTourRating() const { return toursGiven_ == 0 ? 0.0 : rating_; }
 };
 
 class FeedingSchedule : public Identifiable {
@@ -567,6 +816,15 @@ public:
     double portionKg() const { return portionKg_; }
     bool completed() const { return completed_; }
     void complete() { completed_ = true; }
+    double portionPerAnimal(size_t animalCount) const {
+        return animalCount == 0 ? 0.0 : portionKg_ / static_cast<double>(animalCount);
+    }
+    bool appliesTo(const Tank& tank) const { return tank.id() == tankId_; }
+    void reschedule(std::string time) {
+        if (completed_) throw FeedingScheduleException("Нельзя менять завершённое кормление");
+        if (time.empty()) throw FeedingScheduleException("Время кормления не может быть пустым");
+        time_ = std::move(time);
+    }
 };
 
 class MedicalRecord : public Identifiable {
@@ -587,6 +845,13 @@ public:
     void prescribe(std::string value) { treatment_ = std::move(value); }
     void setDate(std::string value) { date_ = std::move(value); }
     void close() { closed_ = true; }
+    bool hasTreatmentPlan() const { return !treatment_.empty(); }
+    bool belongsTo(const Animal& animal) const { return animal.id() == animalId_; }
+    bool needsFollowUp() const { return !closed_ && !diagnosis_.empty(); }
+    void reopen() {
+        if (!closed_) throw MedicalRecordException("Медицинская карта уже открыта");
+        closed_ = false;
+    }
 };
 
 class WaterTest : public Identifiable {
@@ -604,6 +869,10 @@ public:
     double temperature() const { return temperature_; }
     double ph() const { return ph_; }
     double oxygen() const { return oxygen_; }
+    bool temperatureSafe() const { return temperature_ >= 18.0 && temperature_ <= 30.0; }
+    bool oxygenSafe() const { return oxygen_ >= 5.0; }
+    bool requiresRetest() const { return !passed_ || !temperatureSafe() || !oxygenSafe(); }
+    bool tests(const Tank& tank) const { return tank.id() == tankId_; }
 };
 
 class Supply : public Identifiable {
@@ -621,11 +890,34 @@ public:
     double price() const { return price_; }
     bool low() const { return quantity_ < minimum_; }
     void consume(double amount) {
+        if (amount <= 0.0) throw std::invalid_argument("Расход должен быть положительным");
         if (amount > quantity_) throw SupplyNotFoundException("Недостаточно запасов");
         quantity_ -= amount;
     }
-    void refill(double amount) { quantity_ += amount; }
+    void refill(double amount) {
+        if (amount <= 0.0) throw std::invalid_argument("Поставка должна быть положительной");
+        quantity_ += amount;
+    }
+    bool canCover(double amount) const { return amount >= 0.0 && quantity_ >= amount; }
+    double restockCost(double amount) const {
+        if (amount < 0.0) throw std::invalid_argument("Объём поставки не может быть отрицательным");
+        return amount * price_;
+    }
+    bool enoughForMaintenance(const Tank& tank, double amountPerVolume) const {
+        if (amountPerVolume <= 0.0) {
+            throw std::invalid_argument("Норма расхода должна быть положительной");
+        }
+        return unit_ == "л" && quantity_ >= tank.volume() * amountPerVolume;
+    }
 };
+
+inline void MaintenanceWorker::replaceFilter(Tank& tank, Supply& filter) {
+    if (tank.animalCount() == 0) {
+        throw std::invalid_argument("Нельзя менять фильтр пустого аквариума");
+    }
+    filter.consume(1.0);
+    recordRepair();
+}
 
 class FishFood : public Supply {
     std::string fishSpecies_;
@@ -657,59 +949,6 @@ public:
           targetDisease_("общее назначение"), doseMg_(50), prescription_(true) {}
 };
 
-class Ticket : public Identifiable {
-    std::string type_;
-    double price_;
-    std::string visitDate_;
-    bool used_;
-public:
-    Ticket(int id, std::string type, double price, std::string visitDate)
-        : Identifiable(id, "билет-" + std::to_string(id)), type_(std::move(type)),
-          price_(price), visitDate_(std::move(visitDate)), used_(false) {}
-    std::string type() const { return type_; }
-    double price() const { return price_; }
-    std::string visitDate() const { return visitDate_; }
-    bool used() const { return used_; }
-    void use() {
-        if (used_) throw TicketNotFoundException("Билет уже использован");
-        used_ = true;
-    }
-};
-
-class AdultTicket : public Ticket {
-    bool photoIncluded_;
-public:
-    AdultTicket(int id, std::string date)
-        : Ticket(id, "взрослый", 25.0, std::move(date)), photoIncluded_(false) {}
-};
-
-class ChildTicket : public Ticket {
-    int age_;
-    bool accompanied_;
-public:
-    ChildTicket(int id, std::string date, int age)
-        : Ticket(id, "детский", 12.0, std::move(date)), age_(age), accompanied_(true) {}
-};
-
-class FamilyTicket : public Ticket {
-    int adultCount_;
-    int childCount_;
-    double discount_;
-public:
-    FamilyTicket(int id, std::string date)
-        : Ticket(id, "семейный", 60.0, std::move(date)),
-          adultCount_(2), childCount_(2), discount_(0.15) {}
-};
-
-class AnnualPass : public Ticket {
-    std::string expiryDate_;
-    bool guestDiscount_;
-public:
-    AnnualPass(int id, std::string date)
-        : Ticket(id, "годовой", 180.0, std::move(date)),
-          expiryDate_("2027-01-01"), guestDiscount_(true) {}
-};
-
 class Show : public Identifiable {
     std::string theme_;
     std::string time_;
@@ -719,7 +958,11 @@ class Show : public Identifiable {
 public:
     Show(int id, std::string name, std::string theme, std::string time, int duration, int capacity)
         : Identifiable(id, std::move(name)), theme_(std::move(theme)), time_(std::move(time)),
-          durationMinutes_(duration), capacity_(capacity), running_(false) {}
+          durationMinutes_(duration), capacity_(capacity), running_(false) {
+        if (time_.empty() || durationMinutes_ <= 0 || capacity_ <= 0) {
+            throw std::invalid_argument("Шоу должно иметь время, длительность и вместимость");
+        }
+    }
     std::string theme() const { return theme_; }
     std::string time() const { return time_; }
     int durationMinutes() const { return durationMinutes_; }
@@ -727,15 +970,47 @@ public:
     bool running() const { return running_; }
     void start() { running_ = true; }
     void stop() { running_ = false; }
+    int availableSeats(size_t visitors) const {
+        return visitors >= static_cast<size_t>(capacity_)
+            ? 0
+            : capacity_ - static_cast<int>(visitors);
+    }
+    bool canAccommodate(size_t visitors) const {
+        return visitors <= static_cast<size_t>(capacity_);
+    }
+    double durationHours() const { return static_cast<double>(durationMinutes_) / 60.0; }
 };
 
 class DolphinShow : public Show {
     double trickCount_;
     bool educational_;
+    size_t performancesCount_;
+    size_t lastAudience_;
 public:
     DolphinShow(int id, std::string time)
         : Show(id, "Представление дельфинов", "Морские млекопитающие", std::move(time), 30, 200),
-          trickCount_(8.0), educational_(true) {}
+          trickCount_(8.0), educational_(true), performancesCount_(0), lastAudience_(0) {}
+    void addTrick() { trickCount_ += 1.0; }
+    bool canPerformWith(const Dolphin& dolphin) const {
+        return !running() && dolphin.readyForShow();
+    }
+    void perform(Dolphin& dolphin, size_t visitors) {
+        if (visitors == 0 || !canAccommodate(visitors)) {
+            throw OceanariumException("Для шоу нужно от 1 до " + std::to_string(capacity())
+                                      + " зрителей");
+        }
+        if (!canPerformWith(dolphin)) {
+            throw OceanariumException("Дельфин не готов к шоу или представление уже идет");
+        }
+        start();
+        lastAudience_ = visitors;
+        ++performancesCount_;
+        stop();
+    }
+    bool isEducational() const { return educational_; }
+    double trickCount() const { return trickCount_; }
+    size_t performancesCount() const { return performancesCount_; }
+    size_t lastAudience() const { return lastAudience_; }
 };
 
 class FeedingShow : public Show {
@@ -745,6 +1020,14 @@ public:
     FeedingShow(int id, std::string time)
         : Show(id, "Показательное кормление", "Рацион морских животных", std::move(time), 20, 150),
           targetSpecies_("акулы"), portionKg_(15.0) {}
+    bool targets(std::string species) const { return targetSpecies_ == species; }
+    bool targetsAnimal(const Animal& animal) const {
+        return animal.species() == targetSpecies_ ||
+               (targetSpecies_ == "акулы" && animal.species() == "акула");
+    }
+    double portionForGroup(size_t animalCount) const {
+        return portionKg_ * static_cast<double>(animalCount);
+    }
 };
 
 class AquariumSystem : public Identifiable {
@@ -754,7 +1037,6 @@ class AquariumSystem : public Identifiable {
     std::vector<Employee*> employees_;
     std::vector<FeedingSchedule> schedules_;
     std::vector<MedicalRecord> medicalRecords_;
-    std::vector<Ticket> tickets_;
     std::vector<Show*> shows_;
 public:
     AquariumSystem(int id, std::string name, double budget)
@@ -764,8 +1046,10 @@ public:
     size_t animalCount() const { return animals_.size(); }
     size_t employeeCount() const { return employees_.size(); }
     size_t scheduleCount() const { return schedules_.size(); }
-    size_t ticketCount() const { return tickets_.size(); }
+    const std::vector<Animal*>& animals() const { return animals_; }
+    const std::vector<Employee*>& employees() const { return employees_; }
     const std::vector<FeedingSchedule>& schedules() const { return schedules_; }
+    std::vector<MedicalRecord>& medicalRecords() { return medicalRecords_; }
     void addTank(Tank* tank) { tanks_.push_back(tank); }
     void addAnimal(Animal* animal) { animals_.push_back(animal); }
     void addEmployee(Employee* employee) { employees_.push_back(employee); }
@@ -783,7 +1067,74 @@ public:
         schedules_.push_back(schedule);
     }
     void addMedicalRecord(const MedicalRecord& record) { medicalRecords_.push_back(record); }
-    void addTicket(const Ticket& ticket) { tickets_.push_back(ticket); }
+    bool canSpend(double amount) const { return amount >= 0.0 && amount <= budget_; }
+    size_t totalTankCapacity() const {
+        size_t total = 0;
+        for (const Tank* tank : tanks_) total += static_cast<size_t>(tank->capacity());
+        return total;
+    }
+    size_t availableTankCapacity() const {
+        size_t available = 0;
+        for (const Tank* tank : tanks_) available += tank->freeCapacity();
+        return available;
+    }
+    size_t sickAnimalCount() const {
+        size_t count = 0;
+        for (const Animal* animal : animals_) {
+            if (animal->requiresTreatment()) ++count;
+        }
+        return count;
+    }
+    std::vector<Animal*> animalsBySpecies(const std::string& species) const {
+        std::vector<Animal*> matching;
+        for (Animal* animal : animals_) {
+            if (animal->species() == species) matching.push_back(animal);
+        }
+        return matching;
+    }
+    std::vector<Employee*> employeesByRole(const std::string& role) const {
+        std::vector<Employee*> matching;
+        for (Employee* employee : employees_) {
+            if (employee->role() == role) matching.push_back(employee);
+        }
+        return matching;
+    }
+    size_t scheduleCountForTank(int tankId) const {
+        size_t count = 0;
+        for (const FeedingSchedule& schedule : schedules_) {
+            if (schedule.tankId() == tankId) ++count;
+        }
+        return count;
+    }
+    double monthlyPayroll() const {
+        double total = 0.0;
+        for (const Employee* employee : employees_) total += employee->salary();
+        return total;
+    }
+    std::vector<Animal*> animalsInTank(int tankId) const {
+        findTank(tankId);
+        std::vector<Animal*> matching;
+        for (Animal* animal : animals_) {
+            if (animal->tankId() == tankId) matching.push_back(animal);
+        }
+        return matching;
+    }
+    Show* findShow(int id) const {
+        for (Show* show : shows_) {
+            if (show->id() == id) return show;
+        }
+        throw OceanariumException("Представление не найдено: " + std::to_string(id));
+    }
+    void startShow(int id) {
+        Show* show = findShow(id);
+        if (show->running()) throw OceanariumException("Представление уже запущено");
+        show->start();
+    }
+    void stopShow(int id) {
+        Show* show = findShow(id);
+        if (!show->running()) throw OceanariumException("Представление не запущено");
+        show->stop();
+    }
     Tank* findTank(int id) const {
         for (Tank* tank : tanks_) if (tank->id() == id) return tank;
         throw TankNotFoundException("Аквариум не найден: " + std::to_string(id));

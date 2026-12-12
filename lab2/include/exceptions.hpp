@@ -60,11 +60,6 @@ public:
     explicit InsufficientBudgetException(const std::string& message) : OceanariumException(message) {}
 };
 
-class TicketNotFoundException : public OceanariumException {
-public:
-    explicit TicketNotFoundException(const std::string& message) : OceanariumException(message) {}
-};
-
 class SupplyNotFoundException : public OceanariumException {
 public:
     explicit SupplyNotFoundException(const std::string& message) : OceanariumException(message) {}
