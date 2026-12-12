@@ -34,10 +34,11 @@ py -m pip install gcovr
 cmake -S . -B build-coverage -G Ninja -DOCEANARIUM_ENABLE_COVERAGE=ON -DCMAKE_BUILD_TYPE=Debug
 cmake --build build-coverage --parallel
 ctest --test-dir build-coverage --output-on-failure
-gcovr -r . --filter 'include/.*' --filter 'src/.*' --exclude 'tests/.*' --print-summary
+gcovr -r . --filter 'include/.*' --filter 'src/.*' --exclude 'tests/.*'
 ```
 
 В CTest входят unit-тесты модели и автоматический сценарий проверки CLI.
+Команда gcovr выводит покрытие строк без сводки ветвей.
 
 ## Основная структура
 
