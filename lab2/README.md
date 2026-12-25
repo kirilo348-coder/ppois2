@@ -20,7 +20,9 @@ ctest --test-dir build --output-on-failure
 
 ## Структура репозитория
 
-- `include/` — классы предметной области и классы исключений;
+- `include/classes/<ИмяКласса>/<ИмяКласса>.hpp` — отдельный заголовок для каждого класса;
+- `include/domain.hpp` и `include/exceptions.hpp` — общие заголовки для подключения классов;
+- `include/oceanarium.hpp` — общий заголовок проекта;
 - `src/main.cpp` — консольное меню;
 - `tests/oceanarium_tests.cpp` — модульные тесты, запускаемые из консоли;
 - `.github/workflows/ci.yml` — сборка и запуск тестов на GitHub Actions.
